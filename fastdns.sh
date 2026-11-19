@@ -33,4 +33,25 @@ fi
 
 chmod 755 "$DST"
 echo ">> Instalado en $DST"
-exec "$DST" install "$@"
+
+# Descargar tambien el binario del servidor desde ESTE repo (el manager trae una URL vieja incrustada)
+EXTRA=()
+case " $* " in
+  *" --bin "*|*" --url "*|*" --bin="*|*" --url="*) ;;
+  *)
+    SRV="/usr/local/bin/fastdns-server"
+    SURL="$BASE/fastdns-server-linux-$ARCH"
+    echo ">> Descargando servidor ($ARCH)..."
+    if command -v curl >/dev/null 2>&1; then
+      curl -fSL --retry 3 -o "$SRV" "$SURL" || { echo "Fallo: $SURL" >&2; exit 1; }
+    else
+      wget -q -O "$SRV" "$SURL" || { echo "Fallo: $SURL" >&2; exit 1; }
+    fi
+    if [ "$(head -c4 "$SRV" | od -An -tx1 | tr -d ' \n')" != "7f454c46" ]; then
+      echo "El servidor descargado no es un binario (revisa que $SURL exista en GitHub)." >&2; rm -f "$SRV"; exit 1
+    fi
+    chmod 755 "$SRV"
+    EXTRA=(--bin "$SRV")
+    ;;
+esac
+exec "$DST" install ${EXTRA[@]+"${EXTRA[@]}"} "$@"
